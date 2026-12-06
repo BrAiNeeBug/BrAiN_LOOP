@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrAiN LOOP MACHINE</title>
+<style>
+:root{color-scheme:dark;--viz-text:#ededed;--viz-muted:#aaa;--viz-accent:#4c8ee8;--viz-accent-bg:#203957;--viz-panel:#20242b;--viz-card:#171a20;--viz-border:#343b46}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#101216;color:#ededed;font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:1000px;margin:0 auto}
+button,input,select{font:inherit}
+button{color:inherit;background:#252b34;border:1px solid #3b4654;border-radius:6px;padding:7px 9px;cursor:pointer}
+button:hover{background:#303a47}
+button.active{background:#203957;border-color:#4c8ee8}
+input[type=range]{accent-color:#4c8ee8;vertical-align:middle}
+select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5px;padding:7px}
+.panel{background:var(--viz-card);border:1px solid var(--viz-border);border-radius:10px;padding:12px}
+.flex{display:flex}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}
+.items-center{align-items:center}.justify-between{justify-content:space-between}
+.gap-2{gap:8px}.gap-3{gap:12px}.w-full{width:100%}
+.ml-auto{margin-left:auto}.mt-2{margin-top:8px}.mt-3{margin-top:12px}.mb-3{margin-bottom:12px}
+.text-sm{font-size:12px}.text-xl{font-size:22px}
+#brainfix .panel{background:var(--viz-card);border:1px solid var(--viz-border);border-radius:10px;padding:12px}
+#brainfix button{border:1px solid var(--viz-border);border-radius:6px;padding:7px 9px;font-size:11px}
+#brainfix button.active{background:var(--viz-accent-bg);border-color:var(--viz-accent)}
+#brainfix .steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+#brainfix .cell{padding:0;height:27px;min-width:0;background:var(--viz-panel);border-radius:3px}
+#brainfix .cell.on{background:var(--track)}
+#brainfix .cell.head{outline:2px solid #fff;outline-offset:1px}
+#brainfix .track{display:grid;grid-template-columns:70px minmax(0,1fr);gap:7px;align-items:center;margin:10px 0}
+#brainfix .small{font-size:10px;color:var(--viz-muted)}
+#brainfix input[type=range]{width:100%;accent-color:var(--viz-accent)}
+#brainfix .track button{touch-action:manipulation}
+@media(max-width:600px){body{padding:8px}#brainfix .track{grid-template-columns:58px minmax(0,1fr)}#brainfix .steps{gap:2px}#brainfix .cell{height:24px;padding:0}}
+</style>
+</head>
+<body>
+<main>
+<div id="brainfix" class="w-full flex flex-col gap-3 text-sm" style="color:var(--viz-text)" data-app-block-stream-enter="">
+<style>
+#brainfix .panel{background:var(--viz-card);border:1px solid var(--viz-border);border-radius:10px;padding:12px}
+#brainfix button{border:1px solid var(--viz-border);border-radius:6px;padding:7px 9px;font-size:11px}
+#brainfix button.active{background:var(--viz-accent-bg);border-color:var(--viz-accent)}
+#brainfix .steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+#brainfix .cell{padding:0;height:27px;min-width:0;background:var(--viz-panel);border-radius:3px}
+#brainfix .cell.on{background:var(--track)}
+#brainfix .cell.head{outline:2px solid var(--viz-text)}
+#brainfix .track{display:grid;grid-template-columns:70px minmax(0,1fr);gap:7px;align-items:center;margin:10px 0}
+#brainfix .small{font-size:10px;color:var(--viz-muted)}
+#brainfix input[type=range]{width:100%;accent-color:var(--viz-accent)}
+#brainfix select{background:var(--viz-panel);border:1px solid var(--viz-border);border-radius:5px;padding:7px;width:100%}
+</style>
+<div class="flex justify-between items-center">
+ <div><b class="text-xl">BrAiN<span style="color:var(--viz-accent)">LOOP</span></b><div class="small">SYNTH BEAT MACHINE</div></div>
+ <span id="bfstatus" class="small">READY</span>
+</div>
+<div class="panel flex flex-wrap items-center gap-2">
+ <button id="bfplay" class="active">▶ PLAY</button><button id="bfstop">■ STOP</button>
+ <button id="bfsong">SONG: OFF</button>
+ <span class="ml-auto small">BPM</span><b id="bfbpmv">174</b>
+ <input id="bfbpm" type="range" min="70" max="220" value="174" style="width:90px">
+</div>
+<div class="panel">
+ <div class="flex justify-between mb-3"><b>01 / SONG LOOPS</b><span class="small">PLAY ORDER</span></div>
+ <div id="bfpatterns" class="flex flex-wrap gap-2"><button data-loop="0" class="active">1 · LOOP 1</button></div>
+ <div class="flex flex-wrap gap-2 mt-3">
+ <button id="bfadd" class="active">＋ ADD STEP</button><button id="bfdup">DUPLICATE</button><button id="bfdel">DELETE</button>
+ </div>
+ <div class="small mt-2">Jeder Step enthält einen eigenen 16er-Loop.</div>
+</div>
+<div class="panel">
+ <div class="flex justify-between mb-3"><b>02 / DRUM MACHINE</b><span class="small">16 STEPS</span></div>
+ <div id="bfrack"><div class="track" style="--track:#d99a45"><div><b style="color:#d99a45">KICK</b><div class="small">DRUM</div></div><div class="steps"><button class="cell on " data-r="0" data-c="0"></button><button class="cell " data-r="0" data-c="1"></button><button class="cell " data-r="0" data-c="2"></button><button class="cell " data-r="0" data-c="3"></button><button class="cell " data-r="0" data-c="4"></button><button class="cell " data-r="0" data-c="5"></button><button class="cell on " data-r="0" data-c="6"></button><button class="cell " data-r="0" data-c="7"></button><button class="cell on " data-r="0" data-c="8"></button><button class="cell " data-r="0" data-c="9"></button><button class="cell " data-r="0" data-c="10"></button><button class="cell " data-r="0" data-c="11"></button><button class="cell " data-r="0" data-c="12"></button><button class="cell " data-r="0" data-c="13"></button><button class="cell on " data-r="0" data-c="14"></button><button class="cell " data-r="0" data-c="15"></button></div></div><div class="track" style="--track:#d66e70"><div><b style="color:#d66e70">SNARE</b><div class="small">DRUM</div></div><div class="steps"><button class="cell " data-r="1" data-c="0"></button><button class="cell " data-r="1" data-c="1"></button><button class="cell " data-r="1" data-c="2"></button><button class="cell " data-r="1" data-c="3"></button><button class="cell on " data-r="1" data-c="4"></button><button class="cell " data-r="1" data-c="5"></button><button class="cell " data-r="1" data-c="6"></button><button class="cell " data-r="1" data-c="7"></button><button class="cell " data-r="1" data-c="8"></button><button class="cell " data-r="1" data-c="9"></button><button class="cell " data-r="1" data-c="10"></button><button class="cell " data-r="1" data-c="11"></button><button class="cell on " data-r="1" data-c="12"></button><button class="cell " data-r="1" data-c="13"></button><button class="cell " data-r="1" data-c="14"></button><button class="cell " data-r="1" data-c="15"></button></div></div><div class="track" style="--track:#b77bdd"><div><b style="color:#b77bdd">CLAP</b><div class="small">DRUM</div></div><div class="steps"><button class="cell " data-r="2" data-c="0"></button><button class="cell " data-r="2" data-c="1"></button><button class="cell " data-r="2" data-c="2"></button><button class="cell " data-r="2" data-c="3"></button><button class="cell " data-r="2" data-c="4"></button><button class="cell " data-r="2" data-c="5"></button><button class="cell " data-r="2" data-c="6"></button><button class="cell " data-r="2" data-c="7"></button><button class="cell " data-r="2" data-c="8"></button><button class="cell " data-r="2" data-c="9"></button><button class="cell " data-r="2" data-c="10"></button><button class="cell " data-r="2" data-c="11"></button><button class="cell " data-r="2" data-c="12"></button><button class="cell " data-r="2" data-c="13"></button><button class="cell " data-r="2" data-c="14"></button><button class="cell " data-r="2" data-c="15"></button></div></div><div class="track" style="--track:#4eb4cf"><div><b style="color:#4eb4cf">HI-HAT</b><div class="small">DRUM</div></div><div class="steps"><button class="cell " data-r="3" data-c="0"></button><button class="cell " data-r="3" data-c="1"></button><button class="cell on " data-r="3" data-c="2"></button><button class="cell " data-r="3" data-c="3"></button><button class="cell " data-r="3" data-c="4"></button><button class="cell " data-r="3" data-c="5"></button><button class="cell on " data-r="3" data-c="6"></button><button class="cell " data-r="3" data-c="7"></button><button class="cell " data-r="3" data-c="8"></button><button class="cell " data-r="3" data-c="9"></button><button class="cell on " data-r="3" data-c="10"></button><button class="cell " data-r="3" data-c="11"></button><button class="cell " data-r="3" data-c="12"></button><button class="cell " data-r="3" data-c="13"></button><button class="cell on " data-r="3" data-c="14"></button><button class="cell " data-r="3" data-c="15"></button></div></div><div class="track" style="--track:#4eb4cf"><div><b style="color:#4eb4cf">OPEN HAT</b><div class="small">DRUM</div></div><div class="steps"><button class="cell " data-r="4" data-c="0"></button><button class="cell " data-r="4" data-c="1"></button><button class="cell " data-r="4" data-c="2"></button><button class="cell " data-r="4" data-c="3"></button><button class="cell " data-r="4" data-c="4"></button><button class="cell " data-r="4" data-c="5"></button><button class="cell " data-r="4" data-c="6"></button><button class="cell " data-r="4" data-c="7"></button><button class="cell " data-r="4" data-c="8"></button><button class="cell " data-r="4" data-c="9"></button><button class="cell " data-r="4" data-c="10"></button><button class="cell " data-r="4" data-c="11"></button><button class="cell " data-r="4" data-c="12"></button><button class="cell " data-r="4" data-c="13"></button><button class="cell " data-r="4" data-c="14"></button><button class="cell " data-r="4" data-c="15"></button></div></div><div class="track" style="--track:#4fbe91"><div><b style="color:#4fbe91">BASS</b><div class="small">SYNTH</div></div><div class="steps"><button class="cell on " data-r="5" data-c="0"></button><button class="cell " data-r="5" data-c="1"></button><button class="cell " data-r="5" data-c="2"></button><button class="cell " data-r="5" data-c="3"></button><button class="cell " data-r="5" data-c="4"></button><button class="cell " data-r="5" data-c="5"></button><button class="cell on " data-r="5" data-c="6"></button><button class="cell " data-r="5" data-c="7"></button><button class="cell " data-r="5" data-c="8"></button><button class="cell " data-r="5" data-c="9"></button><button class="cell " data-r="5" data-c="10"></button><button class="cell " data-r="5" data-c="11"></button><button class="cell on " data-r="5" data-c="12"></button><button class="cell " data-r="5" data-c="13"></button><button class="cell " data-r="5" data-c="14"></button><button class="cell " data-r="5" data-c="15"></button></div></div><div class="track" style="--track:#a88be0"><div><b style="color:#a88be0">LEAD</b><div class="small">SYNTH</div></div><div class="steps"><button class="cell " data-r="6" data-c="0"></button><button class="cell " data-r="6" data-c="1"></button><button class="cell " data-r="6" data-c="2"></button><button class="cell " data-r="6" data-c="3"></button><button class="cell on " data-r="6" data-c="4"></button><button class="cell " data-r="6" data-c="5"></button><button class="cell " data-r="6" data-c="6"></button><button class="cell " data-r="6" data-c="7"></button><button class="cell " data-r="6" data-c="8"></button><button class="cell " data-r="6" data-c="9"></button><button class="cell on " data-r="6" data-c="10"></button><button class="cell " data-r="6" data-c="11"></button><button class="cell " data-r="6" data-c="12"></button><button class="cell " data-r="6" data-c="13"></button><button class="cell " data-r="6" data-c="14"></button><button class="cell " data-r="6" data-c="15"></button></div></div><div class="track" style="--track:#d7bd65"><div><b style="color:#d7bd65">PAD</b><div class="small">SYNTH</div></div><div class="steps"><button class="cell on " data-r="7" data-c="0"></button><button class="cell " data-r="7" data-c="1"></button><button class="cell " data-r="7" data-c="2"></button><button class="cell " data-r="7" data-c="3"></button><button class="cell " data-r="7" data-c="4"></button><button class="cell " data-r="7" data-c="5"></button><button class="cell " data-r="7" data-c="6"></button><button class="cell " data-r="7" data-c="7"></button><button class="cell on " data-r="7" data-c="8"></button><button class="cell " data-r="7" data-c="9"></button><button class="cell " data-r="7" data-c="10"></button><button class="cell " data-r="7" data-c="11"></button><button class="cell " data-r="7" data-c="12"></button><button class="cell " data-r="7" data-c="13"></button><button class="cell " data-r="7" data-c="14"></button><button class="cell " data-r="7" data-c="15"></button></div></div></div>
+</div>
+<div class="panel">
+ <b>03 / SYNTH MACHINES</b>
+ <div class="grid grid-cols-2 gap-3 mt-3">
+ <label class="small">BASS TYPE<select id="bfbass"><option value="sawtooth">Deep Reese</option><option value="triangle">Soft Sub</option><option value="square">Digital Bass</option></select></label>
+ <label class="small">LEAD TYPE<select id="bflead"><option value="triangle">Liquid Bell</option><option value="sawtooth">Digital Lead</option><option value="sine">Dream Synth</option></select></label>
+ <label class="small">BASS VOLUME<input id="bfbv" type="range" min="0" max="100" value="65"></label>
+ <label class="small">LEAD VOLUME<input id="bflv" type="range" min="0" max="100" value="35"></label>
+ <label class="small">PAD VOLUME<input id="bfpv" type="range" min="0" max="100" value="20"></label>
+ <label class="small">MASTER<input id="bfmaster" type="range" min="0" max="100" value="75"></label>
+ </div>
+ <div class="flex flex-wrap gap-2 mt-3"><button id="bfmel" class="active">✦ NEW MELODY</button><button id="bfbgen">NEW BASSLINE</button></div>
+</div>
+<div class="panel">
+ <b>04 / QUICK GENERATOR</b>
+ <div class="grid grid-cols-2 gap-2 mt-3">
+ <button id="bfstarter">D&amp;B STARTER</button><button id="bfliquid">LIQUID D&amp;B</button>
+ <button id="bfneuro">NEURO BEAT</button><button id="bfrandom">⚄ RANDOM</button><button id="bfrandommode">↻ RANDOM MODE: OFF</button>
+ </div>
+ <p class="small mt-3" id="bfmsg">Audio engine ready. Press PLAY.</p>
+</div>
+<div class="panel">
+ <b>05 / PROJECT</b>
+ <div class="flex flex-wrap gap-2 mt-3"><button id="bfsave">SAVE PROJECT</button><button id="bfload">LOAD PROJECT</button></div>
+ <input id="bffile" type="file" accept=".json" hidden="">
+</div>
+
+</div>
+<script>
+(()=>{
+const root=document.getElementById('brainfix');
+if(root.dataset.ready)return;
+root.dataset.ready='1';
+const el=id=>root.querySelector('#'+id);
+const names=['KICK','SNARE','CLAP','HI-HAT','OPEN HAT','BASS','LEAD','PAD'];
+const colors=['#d99a45','#d66e70','#b77bdd','#4eb4cf','#4eb4cf','#4fbe91','#a88be0','#d7bd65'];
+const starter=[
+[1,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0],
+[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],
+[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+[0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0],
+[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+[1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0],
+[0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0],
+[1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0]
+];
+let patterns=[starter.map(x=>x.slice())];
+let titles=['LOOP 1'],active=0,step=0,playing=false,song=false,randomMode=false,timer=null,ctx=null,master=null;
+let melody=[0,3,7,10,7,3,0,-2,0,3,7,12,10,7,3,-2];
+let bass=[36,36,43,36,39,36,46,43,36,36,43,36,39,36,46,43];
+const current=()=>patterns[active];
+function render(){
+ el('bfpatterns').innerHTML=patterns.map((p,i)=>'<button data-loop="'+i+'" class="'+(i===active?'active':'')+'">'+(i+1)+' · '+titles[i]+'</button>').join('');
+ root.querySelectorAll('[data-loop]').forEach(b=>b.onclick=()=>{active=Number(b.dataset.loop);render();});
+ el('bfrack').innerHTML=names.map((n,r)=>'<div class="track" style="--track:'+colors[r]+'"><div><b style="color:'+colors[r]+'">'+n+'</b><div class="small">'+(r<5?'DRUM':'SYNTH')+'</div></div><div class="steps">'+current()[r].map((v,c)=>'<button class="cell '+(v?'on ':'')+(playing&&step===c?'head':'')+'" data-r="'+r+'" data-c="'+c+'"></button>').join('')+'</div></div>').join('');
+ root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{let r=Number(b.dataset.r),c=Number(b.dataset.c);current()[r][c]^=1;b.classList.toggle('on',!!current()[r][c]);});
+}
+function audio(){
+ if(ctx)return;
+ ctx=new(window.AudioContext||window.webkitAudioContext)();
+ master=ctx.createGain();master.gain.value=.75;master.connect(ctx.destination);
+}
+function tone(freq,wave,duration,volume,time,cutoff){
+ let o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+ o.type=wave;o.frequency.setValueAtTime(freq,time);
+ f.type='lowpass';f.frequency.value=cutoff||12000;
+ g.gain.setValueAtTime(.0001,time);
+ g.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),time+.008);
+ g.gain.exponentialRampToValueAtTime(.0001,time+duration);
+ o.connect(f);f.connect(g);g.connect(master);o.start(time);o.stop(time+duration+.03);
+}
+function hiss(time,duration,volume,hz){
+ let b=ctx.createBuffer(1,Math.max(1,Math.ceil(ctx.sampleRate*duration)),ctx.sampleRate);
+ let data=b.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+ let s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+ s.buffer=b;f.type='highpass';f.frequency.value=hz;
+ g.gain.setValueAtTime(volume,time);g.gain.exponentialRampToValueAtTime(.0001,time+duration);
+ s.connect(f);f.connect(g);g.connect(master);s.start(time);
+}
+function kick(t){
+ let o=ctx.createOscillator(),g=ctx.createGain();
+ o.type='sine';o.frequency.setValueAtTime(145,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);
+ g.gain.setValueAtTime(.85,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);
+ o.connect(g);g.connect(master);o.start(t);o.stop(t+.26);
+}
+function hit(r,c,t){
+ if(r===0)kick(t);
+ if(r===1){hiss(t,.16,.3,1100);tone(180,'triangle',.1,.14,t,1800);}
+ if(r===2){hiss(t,.11,.24,1800);tone(450,'sine',.06,.08,t);}
+ if(r===3)hiss(t,.045,.09,7500);
+ if(r===4)hiss(t,.2,.13,6500);
+ if(r===5){
+ let type=el('bfbass').value;
+ let f=55*Math.pow(2,(bass[c]-36)/12);
+ tone(f,type,.23,Number(el('bfbv').value)/100*.5,t,type==='sawtooth'?500:250);
+ }
+ if(r===6){
+ let type=el('bflead').value;
+ let f=220*Math.pow(2,melody[c]/12);
+ tone(f,type,.3,Number(el('bflv').value)/100*.5,t,4500);
+ if(type==='triangle')tone(f*2,'sine',.16,Number(el('bflv').value)/100*.12,t,5000);
+ }
+ if(r===7){
+ let f=110*Math.pow(2,melody[0]/12);
+ tone(f,'sine',.8,Number(el('bfpv').value)/100*.18,t,1000);
+ tone(f*1.5,'triangle',.8,Number(el('bfpv').value)/100*.07,t,1200);
+ }
+}
+function tick(){
+ if(!playing)return;
+ let t=ctx.currentTime+.015;
+ for(let r=0;r<8;r++)if(current()[r][step])hit(r,step,t);
+ step++;
+ let loopChanged=false;
+ if(step>=16){
+ step=0;
+ if(randomMode){
+ generateRandomPattern();
+ loopChanged=true;
+ }else if(song){
+ if(active<patterns.length-1){active++;loopChanged=true;}
+ else{stop();el('bfmsg').textContent='Song finished';return;}
+ }
+ }
+ // Keep the sequencer DOM alive during playback so buttons remain clickable.
+ if(loopChanged)render();
+ else paintHead();
+}
+function paintHead(){
+ root.querySelectorAll('[data-c]').forEach(b=>{
+   b.classList.toggle('head',playing && Number(b.dataset.c)===step);
+ });
+}
+function play(){
+ audio();ctx.resume();if(playing)return;
+ playing=true;el('bfstatus').textContent=song?'SONG PLAYING':'LOOP PLAYING';
+ el('led')?.classList.add('live');
+ tick();timer=setInterval(tick,60000/Number(el('bfbpm').value)/4);
+}
+function stop(){
+ playing=false;clearInterval(timer);timer=null;step=0;
+ el('bfstatus').textContent='READY';render();
+}
+el('bfplay').onclick=play;el('bfstop').onclick=stop;
+el('bfsong').onclick=()=>{song=!song;el('bfsong').textContent='SONG: '+(song?'ON':'OFF');el('bfsong').classList.toggle('active',song);};
+el('bfbpm').oninput=e=>{el('bfbpmv').textContent=e.target.value;if(playing){clearInterval(timer);timer=setInterval(tick,60000/Number(e.target.value)/4);}};
+function add(copy){
+ patterns.push(copy?current().map(x=>x.slice()):names.map(()=>Array(16).fill(0)));
+ titles.push('LOOP '+(patterns.length));active=patterns.length-1;render();
+}
+el('bfadd').onclick=()=>add(false);
+el('bfdup').onclick=()=>add(true);
+el('bfdel').onclick=()=>{
+ if(patterns.length===1){el('bfmsg').textContent='One loop must remain';return;}
+ patterns.splice(active,1);titles.splice(active,1);active=Math.min(active,patterns.length-1);render();
+};
+function newMelody(){
+ melody=Array.from({length:16},()=>[0,3,7,10,12,15,19,-2][Math.floor(Math.random()*8)]);
+ el('bfmsg').textContent='New melody generated';
+}
+function newBass(){
+ bass=Array.from({length:16},(_,i)=>[36,36,43,36,39,36,46,43][i%8]+(Math.random()<.2?12:0));
+ el('bfmsg').textContent='New bassline generated';
+}
+el('bfmel').onclick=newMelody;el('bfbgen').onclick=newBass;
+function preset(mode){
+ let p=starter.map(x=>x.slice());
+ if(mode==='liquid'){
+ p[3]=[0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0];
+ p[7]=[1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0];
+ el('bfbass').value='triangle';el('bflead').value='triangle';
+ }
+ if(mode==='neuro'){
+ p[0]=[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0];
+ p[3]=Array.from({length:16},()=>Math.random()<.7?1:0);
+ p[5]=[1,0,0,1,0,1,0,0,1,0,0,1,0,0,1,0];
+ el('bfbass').value='sawtooth';el('bflead').value='sawtooth';
+ }
+ patterns[active]=p;render();el('bfmsg').textContent=mode.toUpperCase()+' loaded';
+}
+el('bfstarter').onclick=()=>preset('starter');
+el('bfliquid').onclick=()=>preset('liquid');
+el('bfneuro').onclick=()=>preset('neuro');
+function generateRandomPattern(){
+ const p=names.map(()=>Array(16).fill(0));
+ // D&B backbone with controlled variation and occasional syncopation.
+ p[0][0]=1;p[0][8]=1;
+ [4,12].forEach(i=>{p[1][i]=1;});
+ for(let i=0;i<16;i++){
+   if(i!==0&&i!==8&&Math.random()<.16)p[0][i]=1;
+   if(i!==4&&i!==12&&Math.random()<.07)p[1][i]=1;
+   if(Math.random()<(i%2===0?.78:.38))p[3][i]=1;
+   if((i===7||i===15)&&Math.random()<.72)p[4][i]=1;
+   if(Math.random()<.09)p[2][i]=1;
+   if([0,3,6,8,11,14].includes(i)&&Math.random()<.58)p[5][i]=1;
+   if(Math.random()<.17)p[6][i]=1;
+   if([0,8].includes(i)||Math.random()<.08)p[7][i]=1;
+ }
+ patterns[active]=p;
+ melody=Array.from({length:16},()=>[0,3,7,10,12,15,19,-2][Math.floor(Math.random()*8)]);
+ bass=Array.from({length:16},(_,i)=>[36,36,43,36,39,36,46,43][i%8]+(Math.random()<.22?12:0));
+ el('bfmsg').textContent='Random evolution · '+titles[active];
+}
+el('bfrandom').onclick=()=>{generateRandomPattern();render();};
+el('bfrandommode').onclick=()=>{
+ randomMode=!randomMode;
+ el('bfrandommode').textContent='↻ RANDOM MODE: '+(randomMode?'ON':'OFF');
+ el('bfrandommode').classList.toggle('active',randomMode);
+ el('bfmsg').textContent=randomMode?'Random mode active · new pattern every loop':'Random mode off';
+};
+el('bfmaster').oninput=e=>{if(master)master.gain.value=Number(e.target.value)/100;};
+function save(){
+ let p={patterns,titles,active,melody,bass,bpm:el('bfbpm').value};
+ let u=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}));
+ let a=document.createElement('a');a.href=u;a.download='brain-loop-project.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+el('bfsave').onclick=save;
+el('bfload').onclick=()=>{
+ let f=document.createElement('input');f.type='file';f.accept='.json';
+ f.onchange=async()=>{
+ try{
+ let p=JSON.parse(await f.files[0].text());
+ if(!Array.isArray(p.patterns)||!p.patterns.length)throw Error();
+ patterns=p.patterns;titles=p.titles||patterns.map((x,i)=>'LOOP '+(i+1));
+ active=Math.min(p.active||0,patterns.length-1);melody=p.melody||melody;bass=p.bass||bass;
+ el('bfbpm').value=p.bpm||174;el('bfbpmv').textContent=el('bfbpm').value;
+ render();el('bfmsg').textContent='Project loaded';
+ }catch(e){el('bfmsg').textContent='Invalid project file';}
+ };
+ f.click();
+};
+render();
+})();
+</script></main>
+</body>
+</html>
