@@ -32,6 +32,16 @@ select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5
 #brainfix .small{font-size:10px;color:var(--viz-muted)}
 #brainfix input[type=range]{width:100%;accent-color:var(--viz-accent)}
 #brainfix .track button{touch-action:manipulation}
+#brainfix .piano-wrap{overflow-x:auto;margin-top:12px}
+#brainfix .piano{display:grid;grid-template-columns:42px repeat(16,minmax(22px,1fr));gap:2px;min-width:470px}
+#brainfix .piano .keylabel{font-size:9px;color:var(--viz-muted);display:flex;align-items:center;justify-content:flex-end;padding-right:5px}
+#brainfix .piano .note{height:20px;min-width:0;padding:0;border-radius:2px;background:#252b34;border:1px solid #343b46}
+#brainfix .piano .note.on{background:var(--piano-color);border-color:var(--piano-color)}
+#brainfix .piano .note.playhead{outline:1px solid white;outline-offset:-1px}
+#brainfix .piano .beatline{border-left:2px solid #697586}
+#brainfix .piano-head{display:grid;grid-template-columns:42px repeat(16,minmax(22px,1fr));gap:2px;min-width:470px;margin-bottom:3px}
+#brainfix .piano-head span{text-align:center;font-size:9px;color:var(--viz-muted)}
+@media(max-width:600px){#brainfix .piano{min-width:430px}}
 @media(max-width:600px){body{padding:8px}#brainfix .track{grid-template-columns:58px minmax(0,1fr)}#brainfix .steps{gap:2px}#brainfix .cell{height:24px;padding:0}}
 </style>
 </head>
@@ -85,8 +95,14 @@ select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5
  </div>
  <div class="flex flex-wrap gap-2 mt-3"><button id="bfmel" class="active">✦ NEW MELODY</button><button id="bfbgen">NEW BASSLINE</button></div>
 </div>
+<div class="panel" id="bfpianopanel">
+ <div class="flex justify-between items-center flex-wrap gap-2"><b>04 / PIANO ROLL</b><span class="small">CLICK A NOTE TO SET IT</span></div>
+ <div class="flex flex-wrap gap-2 mt-3" id="bfpianoinstruments"><button data-instrument="bass" class="active">BASS</button><button data-instrument="lead">LEAD</button><button data-instrument="pad">PAD</button></div>
+ <div class="small mt-2" id="bfpianohint">Bass · tiefes Register</div><div class="piano-wrap"><div id="bfpiano"></div></div>
+ <div class="small mt-2">Ein Feld pro Step. Erneut klicken, um eine Note zu entfernen. Die Tonhöhe wird pro Step gespeichert.</div>
+</div>
 <div class="panel">
- <b>04 / QUICK GENERATOR</b>
+ <b>05 / QUICK GENERATOR</b>
  <div class="grid grid-cols-2 gap-2 mt-3">
  <button id="bfstarter">D&amp;B STARTER</button><button id="bfliquid">LIQUID D&amp;B</button>
  <button id="bfneuro">NEURO BEAT</button><button id="bfrandom">⚄ RANDOM</button><button id="bfrandommode">↻ RANDOM MODE: OFF</button>
@@ -94,7 +110,7 @@ select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5
  <p class="small mt-3" id="bfmsg">Audio engine ready. Press PLAY.</p>
 </div>
 <div class="panel">
- <b>05 / PROJECT</b>
+ <b>06 / PROJECT</b>
  <div class="flex flex-wrap gap-2 mt-3"><button id="bfsave">SAVE PROJECT</button><button id="bfload">LOAD PROJECT</button></div>
  <input id="bffile" type="file" accept=".json" hidden="">
 </div>
@@ -120,14 +136,36 @@ const starter=[
 ];
 let patterns=[starter.map(x=>x.slice())];
 let titles=['LOOP 1'],active=0,step=0,playing=false,song=false,randomMode=false,timer=null,ctx=null,master=null;
-let melody=[0,3,7,10,7,3,0,-2,0,3,7,12,10,7,3,-2];
-let bass=[36,36,43,36,39,36,46,43,36,36,43,36,39,36,46,43];
+// Single source of truth for all pitches: noteSets[active].
+// Playback AND piano roll both read/write exactly these arrays.
+let noteSets=[{
+ melody:[0,3,7,10,7,3,0,-2,0,3,7,12,10,7,3,-2],
+ bass:[36,36,43,36,39,36,46,43,36,36,43,36,39,36,46,43],
+ pad:[0,0,7,0,3,0,7,0,0,0,7,0,3,0,7,0]
+}];
+let pianoInstrument='bass';
+// Pitch model (same for sound and piano roll):
+// bass: n -> 55Hz*2^((n-36)/12)  (n=36 is A1)   -> label midi = n-3
+// lead: n -> 220Hz*2^(n/12)      (n=0 is A3)    -> label midi = 57+n
+// pad : n -> 110Hz*2^(n/12)      (n=0 is A2)    -> label midi = 45+n
+const DEFAULT_NOTE={bass:36,melody:0,pad:0};
+const bassFreq=n=>55*Math.pow(2,(n-36)/12);
+const leadFreq=n=>220*Math.pow(2,n/12);
+const padFreq=n=>110*Math.pow(2,n/12);
 const current=()=>patterns[active];
+function noteSet(){
+ let n=noteSets[active];
+ if(!n)n=noteSets[active]={melody:Array(16).fill(null),bass:Array(16).fill(null),pad:Array(16).fill(null)};
+ return n;
+}
+const pianoNotes=()=>noteSet()[pianoInstrument==='lead'?'melody':pianoInstrument];
 function render(){
  el('bfpatterns').innerHTML=patterns.map((p,i)=>'<button data-loop="'+i+'" class="'+(i===active?'active':'')+'">'+(i+1)+' · '+titles[i]+'</button>').join('');
  root.querySelectorAll('[data-loop]').forEach(b=>b.onclick=()=>{active=Number(b.dataset.loop);render();});
  el('bfrack').innerHTML=names.map((n,r)=>'<div class="track" style="--track:'+colors[r]+'"><div><b style="color:'+colors[r]+'">'+n+'</b><div class="small">'+(r<5?'DRUM':'SYNTH')+'</div></div><div class="steps">'+current()[r].map((v,c)=>'<button class="cell '+(v?'on ':'')+(playing&&step===c?'head':'')+'" data-r="'+r+'" data-c="'+c+'"></button>').join('')+'</div></div>').join('');
- root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{let r=Number(b.dataset.r),c=Number(b.dataset.c);current()[r][c]^=1;b.classList.toggle('on',!!current()[r][c]);});
+ root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{let r=Number(b.dataset.r),c=Number(b.dataset.c);current()[r][c]^=1;b.classList.toggle('on',!!current()[r][c]);
+ if(r>=5&&current()[r][c]){let k=['bass','melody','pad'][r-5],a=noteSet()[k];if(a[c]==null)a[c]=DEFAULT_NOTE[k];renderPiano();}});
+  renderPiano();
 }
 function audio(){
  if(ctx)return;
@@ -166,17 +204,17 @@ function hit(r,c,t){
  if(r===4)hiss(t,.2,.13,6500);
  if(r===5){
  let type=el('bfbass').value;
- let f=55*Math.pow(2,(bass[c]-36)/12);
+ let f=bassFreq(noteSet().bass[c]??DEFAULT_NOTE.bass);
  tone(f,type,.23,Number(el('bfbv').value)/100*.5,t,type==='sawtooth'?500:250);
  }
  if(r===6){
  let type=el('bflead').value;
- let f=220*Math.pow(2,melody[c]/12);
+ let f=leadFreq(noteSet().melody[c]??DEFAULT_NOTE.melody);
  tone(f,type,.3,Number(el('bflv').value)/100*.5,t,4500);
  if(type==='triangle')tone(f*2,'sine',.16,Number(el('bflv').value)/100*.12,t,5000);
  }
  if(r===7){
- let f=110*Math.pow(2,melody[0]/12);
+ let f=padFreq(noteSet().pad[c]??DEFAULT_NOTE.pad);
  tone(f,'sine',.8,Number(el('bfpv').value)/100*.18,t,1000);
  tone(f*1.5,'triangle',.8,Number(el('bfpv').value)/100*.07,t,1200);
  }
@@ -202,9 +240,8 @@ function tick(){
  else paintHead();
 }
 function paintHead(){
- root.querySelectorAll('[data-c]').forEach(b=>{
-   b.classList.toggle('head',playing && Number(b.dataset.c)===step);
- });
+ root.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('head',playing&&Number(b.dataset.c)===step));
+ root.querySelectorAll('[data-pstep]').forEach(b=>b.classList.toggle('playhead',playing&&Number(b.dataset.pstep)===step));
 }
 function play(){
  audio();ctx.resume();if(playing)return;
@@ -221,20 +258,22 @@ el('bfsong').onclick=()=>{song=!song;el('bfsong').textContent='SONG: '+(song?'ON
 el('bfbpm').oninput=e=>{el('bfbpmv').textContent=e.target.value;if(playing){clearInterval(timer);timer=setInterval(tick,60000/Number(e.target.value)/4);}};
 function add(copy){
  patterns.push(copy?current().map(x=>x.slice()):names.map(()=>Array(16).fill(0)));
+ let src=noteSet();
+ noteSets.push(copy?{melody:src.melody.slice(),bass:src.bass.slice(),pad:src.pad.slice()}:{melody:Array(16).fill(null),bass:Array(16).fill(null),pad:Array(16).fill(null)});
  titles.push('LOOP '+(patterns.length));active=patterns.length-1;render();
 }
 el('bfadd').onclick=()=>add(false);
 el('bfdup').onclick=()=>add(true);
 el('bfdel').onclick=()=>{
  if(patterns.length===1){el('bfmsg').textContent='One loop must remain';return;}
- patterns.splice(active,1);titles.splice(active,1);active=Math.min(active,patterns.length-1);render();
+ patterns.splice(active,1);titles.splice(active,1);noteSets.splice(active,1);active=Math.min(active,patterns.length-1);render();
 };
 function newMelody(){
- melody=Array.from({length:16},()=>[0,3,7,10,12,15,19,-2][Math.floor(Math.random()*8)]);
+ noteSet().melody=Array.from({length:16},()=>[0,3,7,10,12,15,19,-2][Math.floor(Math.random()*8)]);renderPiano();
  el('bfmsg').textContent='New melody generated';
 }
 function newBass(){
- bass=Array.from({length:16},(_,i)=>[36,36,43,36,39,36,46,43][i%8]+(Math.random()<.2?12:0));
+ noteSet().bass=Array.from({length:16},(_,i)=>[36,36,43,36,39,36,46,43][i%8]+(Math.random()<.2?12:0));renderPiano();
  el('bfmsg').textContent='New bassline generated';
 }
 el('bfmel').onclick=newMelody;el('bfbgen').onclick=newBass;
@@ -272,8 +311,9 @@ function generateRandomPattern(){
    if([0,8].includes(i)||Math.random()<.08)p[7][i]=1;
  }
  patterns[active]=p;
- melody=Array.from({length:16},()=>[0,3,7,10,12,15,19,-2][Math.floor(Math.random()*8)]);
- bass=Array.from({length:16},(_,i)=>[36,36,43,36,39,36,46,43][i%8]+(Math.random()<.22?12:0));
+ noteSet().melody=Array.from({length:16},()=>[0,3,7,10,12,15,19,-2][Math.floor(Math.random()*8)]);
+ noteSet().bass=Array.from({length:16},(_,i)=>[36,36,43,36,39,36,46,43][i%8]+(Math.random()<.22?12:0));
+ noteSet().pad=Array.from({length:16},(_,i)=>[0,7,3,10,0,7,5,12][i%8]+(Math.random()<.18?12:0));
  el('bfmsg').textContent='Random evolution · '+titles[active];
 }
 el('bfrandom').onclick=()=>{generateRandomPattern();render();};
@@ -283,9 +323,46 @@ el('bfrandommode').onclick=()=>{
  el('bfrandommode').classList.toggle('active',randomMode);
  el('bfmsg').textContent=randomMode?'Random mode active · new pattern every loop':'Random mode off';
 };
-el('bfmaster').oninput=e=>{if(master)master.gain.value=Number(e.target.value)/100;};
+function audition(inst,n){
+ audio();ctx.resume();
+ let t=ctx.currentTime+.01;
+ if(inst==='bass'){let type=el('bfbass').value;tone(bassFreq(n),type,.23,Number(el('bfbv').value)/100*.5,t,type==='sawtooth'?500:250);}
+ if(inst==='lead'){let type=el('bflead').value,v=Number(el('bflv').value)/100;tone(leadFreq(n),type,.3,v*.5,t,4500);if(type==='triangle')tone(leadFreq(n)*2,'sine',.16,v*.12,t,5000);}
+ if(inst==='pad'){let v=Number(el('bfpv').value)/100;tone(padFreq(n),'sine',.8,v*.18,t,1000);tone(padFreq(n)*1.5,'triangle',.8,v*.07,t,1200);}
+}
+function renderPiano(){
+ const cfg={bass:{min:28,max:60,base:-3,label:'Bass · tiefes Register',color:'#4fbe91'},lead:{min:-12,max:19,base:57,label:'Lead · Melodie',color:'#a88be0'},pad:{min:-12,max:24,base:45,label:'Pad · Akkord-/Flächenton',color:'#d7bd65'}}[pianoInstrument];
+ const values=pianoNotes();
+ const names12=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+ let html='<div class="piano-head"><span></span>'+Array.from({length:16},(_,i)=>'<span>'+(i+1)+'</span>').join('')+'</div><div class="piano" style="--piano-color:'+cfg.color+'">';
+ for(let n=cfg.max;n>=cfg.min;n--){let midi=cfg.base+n;let label=names12[((midi%12)+12)%12]+(Math.floor(midi/12)-1);html+='<span class="keylabel">'+label+'</span>';for(let c=0;c<16;c++){let on=values[c]===n;html+='<button type="button" class="note '+(on?'on ':'')+(c%4===0?'beatline ':'')+(playing&&step===c?'playhead':'')+'" data-pnote="'+n+'" data-pstep="'+c+'" aria-label="'+label+' step '+(c+1)+'"></button>';}}
+ html+='</div>';el('bfpiano').innerHTML=html;el('bfpianohint').textContent=cfg.label;
+ root.querySelectorAll('[data-instrument]').forEach(b=>b.classList.toggle('active',b.dataset.instrument===pianoInstrument));
+}
+// Delegate clicks from the piano containers. This survives every piano redraw
+// and avoids stale handlers when switching between Bass, Lead and Pad.
+el('bfpianoinstruments').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-instrument]');
+ if(!b)return;
+ e.preventDefault();
+ pianoInstrument=b.dataset.instrument;
+ renderPiano();
+});
+el('bfpiano').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-pnote]');
+ if(!b)return;
+ e.preventDefault();
+ const n=Number(b.dataset.pnote),c=Number(b.dataset.pstep);
+ const row={bass:5,lead:6,pad:7}[pianoInstrument];
+ const values=pianoNotes();
+ values[c]=(values[c]===n)?null:n;
+ current()[row][c]=values[c]===null?0:1;
+ if(values[c]!==null)audition(pianoInstrument,n);
+ render();
+});
+ el('bfmaster').oninput=e=>{if(master)master.gain.value=Number(e.target.value)/100;};
 function save(){
- let p={patterns,titles,active,melody,bass,bpm:el('bfbpm').value};
+ let p={patterns,titles,active,noteSets,bpm:el('bfbpm').value};
  let u=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}));
  let a=document.createElement('a');a.href=u;a.download='brain-loop-project.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
 }
@@ -297,7 +374,9 @@ el('bfload').onclick=()=>{
  let p=JSON.parse(await f.files[0].text());
  if(!Array.isArray(p.patterns)||!p.patterns.length)throw Error();
  patterns=p.patterns;titles=p.titles||patterns.map((x,i)=>'LOOP '+(i+1));
- active=Math.min(p.active||0,patterns.length-1);melody=p.melody||melody;bass=p.bass||bass;
+ active=Math.min(p.active||0,patterns.length-1);
+ noteSets=Array.isArray(p.noteSets)?p.noteSets:patterns.map((_,i)=>i===active?{melody:(p.melody||Array(16).fill(0)).slice(),bass:(p.bass||Array(16).fill(36)).slice(),pad:(p.pad||Array(16).fill(0)).slice()}:null);
+ while(noteSets.length<patterns.length)noteSets.push(null);
  el('bfbpm').value=p.bpm||174;el('bfbpmv').textContent=el('bfbpm').value;
  render();el('bfmsg').textContent='Project loaded';
  }catch(e){el('bfmsg').textContent='Invalid project file';}
