@@ -68,8 +68,9 @@ select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5
 <div class="panel flex flex-wrap items-center gap-2">
  <button id="bfplay" class="active">▶ PLAY</button><button id="bfstop">■ STOP</button>
  <button id="bfsong">SONG: OFF</button>
- <span class="ml-auto small">BPM</span><b id="bfbpmv">174</b>
- <input id="bfbpm" type="range" min="70" max="220" value="174" style="width:90px">
+ <button id="bfrandommode">↻ RANDOM MODE: OFF</button>
+ <span class="ml-auto small">BPM</span><b id="bfbpmv">126</b>
+ <input id="bfbpm" type="range" min="70" max="220" value="126" style="width:90px">
 </div>
 <div class="panel">
  <div class="flex justify-between mb-3"><b>01 / SONG LOOPS</b><span class="small">PLAY ORDER</span></div>
@@ -106,7 +107,7 @@ select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5
  <b>05 / QUICK GENERATOR</b>
  <div class="grid grid-cols-2 gap-2 mt-3">
  <button id="bfstarter">D&amp;B STARTER</button><button id="bfliquid">LIQUID D&amp;B</button>
- <button id="bfneuro">NEURO BEAT</button><button id="bfhard">☠ HARDCORE</button><button id="bfrandom">⚄ RANDOM</button><button id="bfrandommode">↻ RANDOM MODE: OFF</button>
+ <button id="bfneuro">NEURO BEAT</button><button id="bfhard">☠ HARDCORE</button><button id="bfrandom">⚄ RANDOM</button>
  </div>
  <p class="small mt-3" id="bfmsg">Audio engine ready. Press PLAY.</p>
 </div>
@@ -416,7 +417,7 @@ el('bfload').onclick=()=>{
  active=Math.min(p.active||0,patterns.length-1);
  noteSets=Array.isArray(p.noteSets)?p.noteSets:patterns.map((_,i)=>i===active?{melody:(p.melody||Array(16).fill(0)).slice(),bass:(p.bass||Array(16).fill(36)).slice(),pad:(p.pad||Array(16).fill(0)).slice()}:null);
  while(noteSets.length<patterns.length)noteSets.push(null);
- el('bfbpm').value=p.bpm||174;el('bfbpmv').textContent=el('bfbpm').value;
+ el('bfbpm').value=p.bpm||126;el('bfbpmv').textContent=el('bfbpm').value;
  render();el('bfmsg').textContent='Project loaded';
  }catch(e){el('bfmsg').textContent='Invalid project file';}
  };
