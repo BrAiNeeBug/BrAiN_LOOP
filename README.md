@@ -1,1 +1,1 @@
-[![V1](https://img.shields.io/badge/BLV1.0-00d98a?style=for-the-badge)](https://braineebug.github.io/BrAiN_LOOP/BrAiN_LOOP_MACHINE.html)
+[![V](https://img.shields.io/badge/BLV2.0-20d98a?style=for-the-badge)](https://braineebug.github.io/BrAiN_LOOP/BrAiN_LOOP_MACHINE.html)
