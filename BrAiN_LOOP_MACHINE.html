@@ -86,12 +86,13 @@ select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5
 <div class="panel">
  <b>03 / SYNTH MACHINES</b>
  <div class="grid grid-cols-2 gap-3 mt-3">
- <label class="small">BASS TYPE<select id="bfbass"><option value="sawtooth">Deep Reese</option><option value="triangle">Soft Sub</option><option value="square">Digital Bass</option></select></label>
- <label class="small">LEAD TYPE<select id="bflead"><option value="triangle">Liquid Bell</option><option value="sawtooth">Digital Lead</option><option value="sine">Dream Synth</option></select></label>
+ <label class="small">BASS TYPE<select id="bfbass"><option value="sawtooth">Deep Reese</option><option value="triangle">Soft Sub</option><option value="square">Digital Bass</option><option value="gabber">Gabber Distort</option></select></label>
+ <label class="small">LEAD TYPE<select id="bflead"><option value="triangle">Liquid Bell</option><option value="sawtooth">Digital Lead</option><option value="sine">Dream Synth</option><option value="hoover">Hoover Screech</option></select></label>
  <label class="small">BASS VOLUME<input id="bfbv" type="range" min="0" max="100" value="65"></label>
  <label class="small">LEAD VOLUME<input id="bflv" type="range" min="0" max="100" value="35"></label>
  <label class="small">PAD VOLUME<input id="bfpv" type="range" min="0" max="100" value="20"></label>
  <label class="small">MASTER<input id="bfmaster" type="range" min="0" max="100" value="75"></label>
+ <label class="small">DRIVE (DISTORTION)<input id="bfdrive" type="range" min="0" max="100" value="35"></label>
  </div>
  <div class="flex flex-wrap gap-2 mt-3"><button id="bfmel" class="active">✦ NEW MELODY</button><button id="bfbgen">NEW BASSLINE</button></div>
 </div>
@@ -105,7 +106,7 @@ select{color:inherit;background:#20242b;border:1px solid #3b4654;border-radius:5
  <b>05 / QUICK GENERATOR</b>
  <div class="grid grid-cols-2 gap-2 mt-3">
  <button id="bfstarter">D&amp;B STARTER</button><button id="bfliquid">LIQUID D&amp;B</button>
- <button id="bfneuro">NEURO BEAT</button><button id="bfrandom">⚄ RANDOM</button><button id="bfrandommode">↻ RANDOM MODE: OFF</button>
+ <button id="bfneuro">NEURO BEAT</button><button id="bfhard">☠ HARDCORE</button><button id="bfrandom">⚄ RANDOM</button><button id="bfrandommode">↻ RANDOM MODE: OFF</button>
  </div>
  <p class="small mt-3" id="bfmsg">Audio engine ready. Press PLAY.</p>
 </div>
@@ -135,7 +136,7 @@ const starter=[
 [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0]
 ];
 let patterns=[starter.map(x=>x.slice())];
-let titles=['LOOP 1'],active=0,step=0,playing=false,song=false,randomMode=false,timer=null,ctx=null,master=null;
+let titles=['LOOP 1'],active=0,step=0,playing=false,song=false,randomMode=false,timer=null,ctx=null,master=null,outGain=null;
 // Single source of truth for all pitches: noteSets[active].
 // Playback AND piano roll both read/write exactly these arrays.
 let noteSets=[{
@@ -170,11 +171,21 @@ function render(){
 function audio(){
  if(ctx)return;
  ctx=new(window.AudioContext||window.webkitAudioContext)();
- master=ctx.createGain();master.gain.value=.75;master.connect(ctx.destination);
+ master=ctx.createGain();
+ const shaper=ctx.createWaveShaper(),n=2048,curve=new Float32Array(n);
+ for(let i=0;i<n;i++){let x=i/(n-1)*2-1;curve[i]=Math.tanh(x*1.6);}
+ shaper.curve=curve;shaper.oversample='4x';
+ const comp=ctx.createDynamicsCompressor();
+ comp.threshold.value=-14;comp.ratio.value=8;comp.attack.value=.003;comp.release.value=.12;
+ outGain=ctx.createGain();
+ master.connect(shaper);shaper.connect(comp);comp.connect(outGain);outGain.connect(ctx.destination);
+ setDrive();setMaster();
 }
-function tone(freq,wave,duration,volume,time,cutoff){
+function tone(freq,wave,duration,volume,time,cutoff,detune,dive){
  let o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
- o.type=wave;o.frequency.setValueAtTime(freq,time);
+ o.type=wave;o.detune.value=detune||0;
+ if(dive){o.frequency.setValueAtTime(freq*dive,time);o.frequency.exponentialRampToValueAtTime(freq,time+.06);}
+ else o.frequency.setValueAtTime(freq,time);
  f.type='lowpass';f.frequency.value=cutoff||12000;
  g.gain.setValueAtTime(.0001,time);
  g.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),time+.008);
@@ -192,32 +203,40 @@ function hiss(time,duration,volume,hz){
 }
 function kick(t){
  let o=ctx.createOscillator(),g=ctx.createGain();
- o.type='sine';o.frequency.setValueAtTime(145,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);
- g.gain.setValueAtTime(.85,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);
- o.connect(g);g.connect(master);o.start(t);o.stop(t+.26);
+ o.type='sine';o.frequency.setValueAtTime(330,t);o.frequency.exponentialRampToValueAtTime(58,t+.07);o.frequency.exponentialRampToValueAtTime(38,t+.38);
+ g.gain.setValueAtTime(1.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.42);
+ o.connect(g);g.connect(master);o.start(t);o.stop(t+.43);
+ hiss(t,.012,.5,2500);
 }
 function hit(r,c,t){
  if(r===0)kick(t);
- if(r===1){hiss(t,.16,.3,1100);tone(180,'triangle',.1,.14,t,1800);}
- if(r===2){hiss(t,.11,.24,1800);tone(450,'sine',.06,.08,t);}
- if(r===3)hiss(t,.045,.09,7500);
- if(r===4)hiss(t,.2,.13,6500);
- if(r===5){
- let type=el('bfbass').value;
- let f=bassFreq(noteSet().bass[c]??DEFAULT_NOTE.bass);
- tone(f,type,.23,Number(el('bfbv').value)/100*.5,t,type==='sawtooth'?500:250);
+ if(r===1){hiss(t,.22,.45,900);tone(200,'triangle',.12,.3,t,2500);}
+ if(r===2){hiss(t,.14,.38,1500);hiss(t+.012,.12,.3,2000);tone(450,'sine',.06,.1,t);}
+ if(r===3)hiss(t,.05,.16,7500);
+ if(r===4)hiss(t,.2,.22,6500);
+ if(r===5)bassNote(noteSet().bass[c]??DEFAULT_NOTE.bass,t);
+ if(r===6)leadNote(noteSet().melody[c]??DEFAULT_NOTE.melody,t);
+ if(r===7)padNote(noteSet().pad[c]??DEFAULT_NOTE.pad,t);
+}
+function bassNote(n,t){
+ let type=el('bfbass').value,v=Number(el('bfbv').value)/100,f=bassFreq(n);
+ if(type==='gabber'){
+  tone(f,'sawtooth',.2,v*.5,t,1800);tone(f*1.007,'square',.2,v*.35,t,1400);tone(f/2,'sine',.2,v*.7,t,300);
+ }else tone(f,type,.23,v*.5,t,type==='sawtooth'?500:250);
+}
+function leadNote(n,t){
+ let type=el('bflead').value,v=Number(el('bflv').value)/100,f=leadFreq(n);
+ if(type==='hoover'){
+  [-35,-15,0,15,35].forEach(d=>tone(f,'sawtooth',.35,v*.22,t,6500,d,1.5));
+  tone(f/2,'square',.35,v*.15,t,3000);
+ }else{
+  tone(f,type,.3,v*.5,t,4500);
+  if(type==='triangle')tone(f*2,'sine',.16,v*.12,t,5000);
  }
- if(r===6){
- let type=el('bflead').value;
- let f=leadFreq(noteSet().melody[c]??DEFAULT_NOTE.melody);
- tone(f,type,.3,Number(el('bflv').value)/100*.5,t,4500);
- if(type==='triangle')tone(f*2,'sine',.16,Number(el('bflv').value)/100*.12,t,5000);
- }
- if(r===7){
- let f=padFreq(noteSet().pad[c]??DEFAULT_NOTE.pad);
- tone(f,'sine',.8,Number(el('bfpv').value)/100*.18,t,1000);
- tone(f*1.5,'triangle',.8,Number(el('bfpv').value)/100*.07,t,1200);
- }
+}
+function padNote(n,t){
+ let v=Number(el('bfpv').value)/100,f=padFreq(n);
+ tone(f,'sine',.8,v*.18,t,1000);tone(f*1.5,'triangle',.8,v*.07,t,1200);
 }
 function tick(){
  if(!playing)return;
@@ -290,11 +309,28 @@ function preset(mode){
  p[5]=[1,0,0,1,0,1,0,0,1,0,0,1,0,0,1,0];
  el('bfbass').value='sawtooth';el('bflead').value='sawtooth';
  }
- patterns[active]=p;render();el('bfmsg').textContent=mode.toUpperCase()+' loaded';
+ if(mode==='hard'){
+ p[0]=[1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0];
+ p[1]=[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0];
+ p[2]=[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1];
+ p[3]=[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1];
+ p[4]=[0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0];
+ p[5]=[0,1,1,1,0,1,1,1,0,1,1,1,0,1,1,1];
+ p[6]=[1,0,0,1,0,0,1,0,1,0,0,1,0,0,1,0];
+ p[7]=[1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0];
+ el('bfbass').value='gabber';el('bflead').value='hoover';
+ el('bfdrive').value=85;setDrive();
+ el('bfbpm').value=190;el('bfbpm').oninput({target:el('bfbpm')});
+ let ns=noteSet();
+ ns.bass=[36,36,36,36,36,36,36,36,39,39,39,39,34,34,34,34].map((x,i)=>x+(i%4===3?12:0));
+ ns.melody=[0,0,0,3,0,0,7,0,12,0,0,10,0,0,7,0];
+ ns.pad=[0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,0];
+}
+patterns[active]=p;render();el('bfmsg').textContent=mode.toUpperCase()+' loaded';
 }
 el('bfstarter').onclick=()=>preset('starter');
 el('bfliquid').onclick=()=>preset('liquid');
-el('bfneuro').onclick=()=>preset('neuro');
+el('bfneuro').onclick=()=>preset('neuro');el('bfhard').onclick=()=>preset('hard');
 function generateRandomPattern(){
  const p=names.map(()=>Array(16).fill(0));
  // D&B backbone with controlled variation and occasional syncopation.
@@ -326,9 +362,9 @@ el('bfrandommode').onclick=()=>{
 function audition(inst,n){
  audio();ctx.resume();
  let t=ctx.currentTime+.01;
- if(inst==='bass'){let type=el('bfbass').value;tone(bassFreq(n),type,.23,Number(el('bfbv').value)/100*.5,t,type==='sawtooth'?500:250);}
- if(inst==='lead'){let type=el('bflead').value,v=Number(el('bflv').value)/100;tone(leadFreq(n),type,.3,v*.5,t,4500);if(type==='triangle')tone(leadFreq(n)*2,'sine',.16,v*.12,t,5000);}
- if(inst==='pad'){let v=Number(el('bfpv').value)/100;tone(padFreq(n),'sine',.8,v*.18,t,1000);tone(padFreq(n)*1.5,'triangle',.8,v*.07,t,1200);}
+ if(inst==='bass')bassNote(n,t);
+ if(inst==='lead')leadNote(n,t);
+ if(inst==='pad')padNote(n,t);
 }
 function renderPiano(){
  const cfg={bass:{min:28,max:60,base:-3,label:'Bass · tiefes Register',color:'#4fbe91'},lead:{min:-12,max:19,base:57,label:'Lead · Melodie',color:'#a88be0'},pad:{min:-12,max:24,base:45,label:'Pad · Akkord-/Flächenton',color:'#d7bd65'}}[pianoInstrument];
@@ -360,7 +396,10 @@ el('bfpiano').addEventListener('click',e=>{
  if(values[c]!==null)audition(pianoInstrument,n);
  render();
 });
- el('bfmaster').oninput=e=>{if(master)master.gain.value=Number(e.target.value)/100;};
+ function setDrive(){if(master)master.gain.value=1+Number(el('bfdrive').value)/100*5;}
+function setMaster(){if(outGain)outGain.gain.value=Number(el('bfmaster').value)/100;}
+el('bfdrive').oninput=setDrive;
+el('bfmaster').oninput=setMaster;
 function save(){
  let p={patterns,titles,active,noteSets,bpm:el('bfbpm').value};
  let u=URL.createObjectURL(new Blob([JSON.stringify(p)],{type:'application/json'}));
